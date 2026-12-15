@@ -16,15 +16,14 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Unpack ZIP if present
+      - name: Unpack ZIP and locate project root
         run: |
           if ls *.zip 1> /dev/null 2>&1; then
             unzip -oq "$(ls *.zip | head -n 1)"
           fi
-          ls -la
-
-      - name: Build Debug APK
-        run: |
+          PROJ_DIR=$(dirname "$(find . -maxdepth 3 -name "build.gradle.kts" | head -n 1)")
+          echo "Project root: $PROJ_DIR"
+          cd "$PROJ_DIR"
           if [ ! -f ./gradlew ]; then
             gradle wrapper --gradle-version 8.9
           fi
@@ -34,8 +33,10 @@ jobs:
       - name: Upload to Releases
         run: |
           APK_PATH=$(find . -name "app-debug.apk" | head -n 1)
-          echo "Found APK: $APK_PATH"
+          echo "APK Path: $APK_PATH"
+          test -n "$APK_PATH"
           cp "$APK_PATH" TuncAI.apk
-          gh release create "v${{ github.run_number }}" TuncAI.apk --title "Tunc AI" --notes "APK"
+          TAG_NAME="v${{ github.run_number }}-${{ github.run_attempt }}"
+          gh release create "$TAG_NAME" TuncAI.apk --title "Tunc AI ($TAG_NAME)" --notes "APK"
         env:
           GH_TOKEN: ${{ github.token }}
